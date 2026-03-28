@@ -6,6 +6,9 @@ dist/
 wheels/
 *.egg-info
 
+# misc
+.env
+.DS_Store
+
 # Virtual environments
 .venv
-.env
