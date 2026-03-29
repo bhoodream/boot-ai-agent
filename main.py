@@ -4,6 +4,10 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+from config import MODEL_NAME
+from functions.call_function import available_functions
+from prompts import SYSTEM_PROMPT
+
 
 load_dotenv()
 api_key = os.environ.get("GEMINI_API_KEY")
@@ -19,7 +23,9 @@ def main():
     args = parser.parse_args()
     messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
     content = client.models.generate_content(
-        model="gemini-3.1-flash-lite-preview", contents=messages
+        model=MODEL_NAME,
+        contents=messages,
+        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, tools=[available_functions]),
     )
 
     if content.usage_metadata is None:
@@ -30,7 +36,11 @@ def main():
         print(f"Prompt tokens: {content.usage_metadata.prompt_token_count}")
         print(f"Response tokens: {content.usage_metadata.candidates_token_count}")
 
-    print(f"Response:\n{content.text}")
+    if content.function_calls is not None:
+        for func_call in content.function_calls:
+            print(f"Calling function: {func_call.name}({func_call.args})")
+    else:
+        print(f"Response:\n{content.text}")
 
 
 if __name__ == "__main__":
