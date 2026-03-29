@@ -4,7 +4,7 @@ from functions.get_target import get_target
 
 
 def get_file_content(working_directory, file_path):
-    target, err = get_target(working_directory, file_path, False)
+    target, err = get_target(working_directory, file_path, "read")
 
     if err:
         return err

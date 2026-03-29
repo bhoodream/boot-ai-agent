@@ -4,7 +4,7 @@ from functions.get_target import get_target
 
 
 def get_files_info(working_directory, directory="."):
-    target, err = get_target(working_directory, directory)
+    target, err = get_target(working_directory, directory, "list")
 
     if err:
         return err

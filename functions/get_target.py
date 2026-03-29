@@ -1,7 +1,7 @@
 import os
 
 
-def get_target(working_dir, pathname, isDir=True):
+def get_target(working_dir, pathname, action_label):
     try:
         abs_path = os.path.abspath(working_dir)
         target = os.path.normpath(os.path.join(abs_path, pathname))
@@ -11,7 +11,7 @@ def get_target(working_dir, pathname, isDir=True):
     if os.path.commonpath([abs_path, target]) != abs_path:
         return (
             None,
-            f'Error: Cannot {'list' if isDir else 'read'} "{pathname}" as it is outside the permitted working directory',
+            f'Error: Cannot {action_label} "{pathname}" as it is outside the permitted working directory',
         )
 
     return target, None
