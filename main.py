@@ -1,11 +1,12 @@
 import os
 import argparse
+import sys
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
 from config import MODEL_NAME
-from functions.call_function import available_functions
+from functions.call_function import available_functions, call_function
 from prompts import SYSTEM_PROMPT
 
 
@@ -22,25 +23,52 @@ def main():
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
     args = parser.parse_args()
     messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
-    content = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=messages,
-        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, tools=[available_functions]),
-    )
 
-    if content.usage_metadata is None:
-        raise RuntimeError("no usage metadata")
+    for _ in range(20):
+        content = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=messages,
+            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, tools=[available_functions]),
+        )
 
-    if args.verbose:
-        print(f"User prompt: {args.user_prompt}")
-        print(f"Prompt tokens: {content.usage_metadata.prompt_token_count}")
-        print(f"Response tokens: {content.usage_metadata.candidates_token_count}")
+        if content.usage_metadata is None:
+            raise RuntimeError("no usage metadata")
+
+        if content.candidates is not None:
+            for candidate in content.candidates:
+                messages.append(candidate)
+
+        if args.verbose:
+            print(f"User prompt: {args.user_prompt}")
+            print(f"Prompt tokens: {content.usage_metadata.prompt_token_count}")
+            print(f"Response tokens: {content.usage_metadata.candidates_token_count}")
+
+        func_results = []
+
+        if content.function_calls is not None:
+            for func_call in content.function_calls:
+                function_call_result = call_function(func_call, verbose=args.verbose)
+
+                if (
+                    not function_call_result.parts
+                    or not function_call_result.parts[0].function_response
+                    or not function_call_result.parts[0].function_response.response
+                ):
+                    raise Exception(f"Error: bad function call: {func_call.name}{func_call.args}")
+
+                func_results.append(function_call_result.parts[0])
+
+                if args.verbose:
+                    print(f"-> {function_call_result.parts[0].function_response.response}")
+
+            messages.append(types.Content(role="user", parts=func_results))
+        else:
+            print(f"Response:\n{content.text}")
+            break
 
     if content.function_calls is not None:
-        for func_call in content.function_calls:
-            print(f"Calling function: {func_call.name}({func_call.args})")
-    else:
-        print(f"Response:\n{content.text}")
+        print("Error: model has not finished her task")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
